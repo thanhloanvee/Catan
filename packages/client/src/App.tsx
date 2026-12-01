@@ -17,6 +17,7 @@ import {
   replay,
   validateAction,
 } from '@hexgame/engine';
+import { Analytics } from '@vercel/analytics/react';
 import { I18nProvider, useI18n } from './i18n';
 import { HotseatShell } from './shell/HotseatShell';
 import { HomeScreen, type GameSetup, type OnlineIntent } from './shell/HomeScreen';
@@ -36,6 +37,7 @@ export default function App() {
   return (
     <I18nProvider>
       <GameApp />
+      <Analytics />
     </I18nProvider>
   );
 }
