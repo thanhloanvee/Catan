@@ -25,6 +25,7 @@ redacted data (getPlayerView / getEventsView).
 | hello | name (1-24 chars), sessionToken? | first message on every connection |
 | createRoom | playerCount 2-6, options? { largeTableMode?, vpToWin?, expansion?: 'strongholds', tidelands?: scenario id, highlands?: 'variable' \| 'starter' } | lobby; creator becomes host. largeTableMode (5-6 players): 'normal' (default, turns as with 2-4 players), 'paired' or 'extraBuild'; with an expansion 'extraBuild' is rejected. Highlands plays alone with 2-4 players (vpToWin is ignored: 11 culture points) |
 | joinRoom | code (5 chars A-Z0-9 without O/0/I/1) | lobby |
+| setRoomOptions | playerCount 2-6, options? (same as createRoom, same checks) | host only, lobby only: changes the seat count and options of the room after it was made; the new options replace the old ones whole. A seat count below the players already seated is refused with SEATS_TAKEN (nobody is dropped: the host kicks first). Every human seat loses `ready` (bots stay ready); everyone gets a fresh `room` |
 | leaveRoom | - | lobby (before start); after start the seat is kept for reconnect |
 | setReady | ready: boolean | lobby |
 | startGame | - | host only, all seats filled and ready |

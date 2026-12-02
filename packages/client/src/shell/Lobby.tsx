@@ -16,6 +16,7 @@ import { art2dUrl } from '../board/assets';
 import { markChatSeen } from './ChatBubble';
 import './hub.css';
 import { GameIcon } from '../ui/GameIcon';
+import { RoomSettings } from './RoomSettings';
 
 export interface LobbyProps {
   room: RoomInfo;
@@ -26,6 +27,8 @@ export interface LobbyProps {
   onKick?: (seat: string) => void;
   /** Host-only, before start: fill the next free seat with a server-side bot. */
   onAddBot?: (level: BotLevel) => void;
+  /** Host-only, before start: change the seat count and options (map, expansions, goal). */
+  onRoomOptions?: (playerCount: number, options: RoomOptions) => void;
   /** Pick my portrait; the server refuses one another seat already has (AVATAR_TAKEN). */
   onAvatar?: (avatar: AvatarId | null) => void;
   /** The room chat, shown inline (no bubble in the lobby). */
@@ -53,7 +56,7 @@ function roomVp(options: RoomOptions, playerCount: number): number | null {
   }
 }
 
-export function Lobby({ room, onReady, onStart, onLeave, onKick, onAddBot, onAvatar, chat, onChat, onLangToggle, notice }: LobbyProps) {
+export function Lobby({ room, onReady, onStart, onLeave, onKick, onAddBot, onRoomOptions, onAvatar, chat, onChat, onLangToggle, notice }: LobbyProps) {
   const { t } = useI18n();
   const [botLevel, setBotLevel] = useState<BotLevel>('normal');
   const mine = room.seats.find((s) => s.seat === room.you);
@@ -64,6 +67,19 @@ export function Lobby({ room, onReady, onStart, onLeave, onKick, onAddBot, onAva
   const awaited = Math.max(0, room.playerCount - filled) + room.seats.filter((s) => !s.ready).length;
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Tell the guests when the host changes what is played (they must get ready again).
+  const setupKey = JSON.stringify([room.playerCount, room.options ?? {}]);
+  const lastSetup = useRef(setupKey);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (lastSetup.current === setupKey) return;
+    lastSetup.current = setupKey;
+    if (isHost) return;
+    setChanged(true);
+    const id = setTimeout(() => setChanged(false), 6000);
+    return () => clearTimeout(id);
+  }, [setupKey, isHost]);
 
   useEffect(
     () => () => {
@@ -139,7 +155,24 @@ export function Lobby({ room, onReady, onStart, onLeave, onKick, onAddBot, onAva
             <b>{t('lobby_modeLine', { modes, vp: vp ?? '?', n: room.playerCount })}</b>
             <span>{modeSub}</span>
           </div>
+          {isHost && onRoomOptions && (
+            <button type="button" className="hub-pill lobby-settings-btn" onClick={() => setSettingsOpen(true)} data-testid="lobby-settings">
+              <GameIcon name="swap" size={16} /> {t('room_change')}
+            </button>
+          )}
         </div>
+        {settingsOpen && onRoomOptions && (
+          <RoomSettings
+            playerCount={room.playerCount}
+            options={o}
+            seated={filled}
+            onClose={() => setSettingsOpen(false)}
+            onSave={(n, opts) => {
+              onRoomOptions(n, opts);
+              setSettingsOpen(false);
+            }}
+          />
+        )}
 
         {/* The sheet: the players. */}
         <section className="hub-sheet lobby-sheet" aria-label={t('lobby_seatsTitle', { n: filled, m: room.playerCount })}>
@@ -147,6 +180,11 @@ export function Lobby({ room, onReady, onStart, onLeave, onKick, onAddBot, onAva
             <h2>{t('lobby_seatsTitle', { n: filled, m: room.playerCount })}</h2>
             <span>{allReady ? t('lobby_allReady') : t('lobby_needAll', { m: room.playerCount })}</span>
           </div>
+          {changed && (
+            <p className="lobby-changed" role="status">
+              {t('room_changed')}
+            </p>
+          )}
           <ul className="lobby-seats">
             {Array.from({ length: room.playerCount }, (_, i) => {
               const seatId = `p${i + 1}`;

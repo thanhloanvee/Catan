@@ -61,6 +61,9 @@ export type ClientMsg =
   | { type: 'hello'; name: string; sessionToken?: string; reqId?: string }
   | { type: 'createRoom'; playerCount: number; options?: RoomOptions; reqId?: string }
   | { type: 'joinRoom'; code: string; reqId?: string }
+  /** Host-only, lobby-only: change the seat count and the options (map, expansions, goal) of my room.
+   *  Refused with SEATS_TAKEN when fewer seats than players already seated. Human seats lose `ready`. */
+  | { type: 'setRoomOptions'; playerCount: number; options: RoomOptions; reqId?: string }
   | { type: 'leaveRoom'; reqId?: string }
   | { type: 'setReady'; ready: boolean; reqId?: string }
   | { type: 'startGame'; reqId?: string }
@@ -183,42 +186,54 @@ function parseHello(msg: Record<string, unknown>, reqId?: string): ClientMsg {
   return out;
 }
 
-function parseCreateRoom(msg: Record<string, unknown>, reqId?: string): ClientMsg {
-  const playerCount = msg.playerCount;
-  if (typeof playerCount !== 'number' || !Number.isInteger(playerCount) || playerCount < 2 || playerCount > 6)
+function parsePlayerCount(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 2 || v > 6)
     throwErr('BAD_MESSAGE', 'playerCount must be an integer between 2 and 6.');
+  return v;
+}
+
+/** Validates room options (createRoom, setRoomOptions); unknown fields are dropped. */
+function parseRoomOptions(options: unknown, playerCount: number): RoomOptions {
+  if (!isPlainObj(options)) throwErr('BAD_MESSAGE', 'options must be an object.');
+  const clean: RoomOptions = {};
+  const mode = options.largeTableMode;
+  if (mode !== undefined) {
+    if (mode !== 'normal' && mode !== 'paired' && mode !== 'extraBuild')
+      throwErr('BAD_MESSAGE', "options.largeTableMode must be 'normal', 'paired' or 'extraBuild'.");
+    clean.largeTableMode = mode;
+  }
+  const vp = options.vpToWin;
+  if (vp !== undefined) {
+    if (typeof vp !== 'number' || !Number.isInteger(vp) || vp < 1 || vp > 100)
+      throwErr('BAD_MESSAGE', 'options.vpToWin must be an integer between 1 and 100.');
+    clean.vpToWin = vp;
+  }
+  const expansion = options.expansion;
+  if (expansion !== undefined) clean.expansion = expansion as 'strongholds';
+  const tide = options.tidelands;
+  if (tide !== undefined) clean.tidelands = tide as string;
+  const high = options.highlands;
+  if (high !== undefined) clean.highlands = high as 'variable' | 'starter';
+  const problem = optionsProblem(clean, playerCount);
+  if (problem) throwErr('BAD_MESSAGE', problem);
+  return clean;
+}
+
+function parseCreateRoom(msg: Record<string, unknown>, reqId?: string): ClientMsg {
+  const playerCount = parsePlayerCount(msg.playerCount);
   const out: { type: 'createRoom'; playerCount: number; options?: RoomOptions; reqId?: string } = {
     type: 'createRoom',
     playerCount,
     reqId,
   };
-  const options = msg.options;
-  if (options !== undefined) {
-    if (!isPlainObj(options)) throwErr('BAD_MESSAGE', 'options must be an object.');
-    const clean: RoomOptions = {};
-    const mode = options.largeTableMode;
-    if (mode !== undefined) {
-      if (mode !== 'normal' && mode !== 'paired' && mode !== 'extraBuild')
-        throwErr('BAD_MESSAGE', "options.largeTableMode must be 'normal', 'paired' or 'extraBuild'.");
-      clean.largeTableMode = mode;
-    }
-    const vp = options.vpToWin;
-    if (vp !== undefined) {
-      if (typeof vp !== 'number' || !Number.isInteger(vp) || vp < 1 || vp > 100)
-        throwErr('BAD_MESSAGE', 'options.vpToWin must be an integer between 1 and 100.');
-      clean.vpToWin = vp;
-    }
-    const expansion = options.expansion;
-    if (expansion !== undefined) clean.expansion = expansion as 'strongholds';
-    const tide = options.tidelands;
-    if (tide !== undefined) clean.tidelands = tide as string;
-    const high = options.highlands;
-    if (high !== undefined) clean.highlands = high as 'variable' | 'starter';
-    const problem = optionsProblem(clean, playerCount);
-    if (problem) throwErr('BAD_MESSAGE', problem);
-    out.options = clean;
-  }
+  if (msg.options !== undefined) out.options = parseRoomOptions(msg.options, playerCount);
   return out;
+}
+
+function parseSetRoomOptions(msg: Record<string, unknown>, reqId?: string): ClientMsg {
+  const playerCount = parsePlayerCount(msg.playerCount);
+  const options = msg.options === undefined ? {} : parseRoomOptions(msg.options, playerCount);
+  return { type: 'setRoomOptions', playerCount, options, reqId };
 }
 
 function parseJoinRoom(msg: Record<string, unknown>, reqId?: string): ClientMsg {
@@ -286,6 +301,8 @@ export function parseClientMessage(text: string): ParseResult {
         return { ok: true, msg: parseCreateRoom(raw, reqId) };
       case 'joinRoom':
         return { ok: true, msg: parseJoinRoom(raw, reqId) };
+      case 'setRoomOptions':
+        return { ok: true, msg: parseSetRoomOptions(raw, reqId) };
       case 'leaveRoom':
         return { ok: true, msg: { type: 'leaveRoom', reqId } };
       case 'setReady': {

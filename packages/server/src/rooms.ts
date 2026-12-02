@@ -350,6 +350,9 @@ export class Hub {
       case 'addBot':
         this.onAddBot(rec, msg);
         break;
+      case 'setRoomOptions':
+        this.onSetRoomOptions(rec, msg);
+        break;
       case 'setAvatar':
         this.onSetAvatar(rec, msg);
         break;
@@ -582,6 +585,37 @@ export class Hub {
     for (let n = 2; taken.has(name); n++) name = `${BOT_NAME} ${n}`;
     room.players.push({ name, tokenHash: hashToken(randomToken()), ready: true, bot: msg.level });
     console.log(`[room] ${room.code} ${seatOf(room.players.length - 1)} bot added (${msg.level})`);
+    this.afterRoomChange(room);
+    this.broadcastRoom(room);
+  }
+
+  /**
+   * Host-only, lobby-only: change the seat count and options (map, expansions, goal) after the room
+   * was created (docs/PROTOCOL.md). Never drops a seated player: fewer seats than players is refused
+   * with SEATS_TAKEN (the host kicks first). Human seats must confirm ready again for the new setup.
+   */
+  private onSetRoomOptions(rec: ConnRecord, msg: Extract<ClientMsg, { type: 'setRoomOptions' }>): void {
+    const room = rec.roomCode ? this.rooms.get(rec.roomCode) : undefined;
+    if (!room || !rec.seat) {
+      this.error(rec.conn, msg.reqId, 'NOT_IN_ROOM', 'You are not in a room.');
+      return;
+    }
+    if (room.started) {
+      this.error(rec.conn, msg.reqId, 'GAME_STARTED', 'The room settings can only be changed in the lobby.');
+      return;
+    }
+    if (!hashEquals(room.hostHash, hashToken(rec.token))) {
+      this.error(rec.conn, msg.reqId, 'NOT_HOST', 'Only the host can change the room settings.');
+      return;
+    }
+    if (msg.playerCount < room.players.length) {
+      this.error(rec.conn, msg.reqId, 'SEATS_TAKEN', 'More players are seated than that; remove some first.');
+      return;
+    }
+    room.playerCount = msg.playerCount;
+    room.options = msg.options;
+    for (const p of room.players) if (!p.bot) p.ready = false;
+    console.log(`[room] ${room.code} settings changed (${room.playerCount} seats, ${JSON.stringify(room.options)})`);
     this.afterRoomChange(room);
     this.broadcastRoom(room);
   }

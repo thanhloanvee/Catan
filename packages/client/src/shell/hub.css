@@ -1362,3 +1362,79 @@
     min-height: 44px;
   }
 }
+
+/* Room settings (host, lobby only): the button by the mode line and its dialog. */
+.lobby-settings-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.lobby-changed {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(232, 196, 103, 0.28);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.room-settings-form {
+  gap: 14px;
+}
+.room-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.room-mode {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid #c9b996;
+  border-radius: 19px;
+  background: #fbf5e4;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+.room-mode.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #f6e7c1;
+}
+.room-mode:disabled,
+.hub-count.off {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.room-settings-hint {
+  margin: 0;
+}
+.room-settings .hub-field .hub-select {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.room-settings .hub-field .hub-select select {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .lobby-mode {
+    flex-wrap: wrap;
+  }
+  .lobby-mode > div {
+    flex: 1 1 0;
+  }
+  .lobby-settings-btn {
+    flex-basis: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+  .room-settings .hub-counts {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .room-settings .hub-adv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
