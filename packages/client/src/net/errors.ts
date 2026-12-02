@@ -43,6 +43,7 @@ const KNOWN_CODES = new Set([
   'BAD_CHAT',
   'CHAT_RATE',
   'AVATAR_TAKEN',
+  'SEATS_TAKEN',
   'RATE_LIMIT',
   'INTERNAL',
   // engine validation codes (packages/engine validation + rules)

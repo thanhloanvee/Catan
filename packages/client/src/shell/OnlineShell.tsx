@@ -257,6 +257,10 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
     connRef.current?.send({ type: 'kick', seat });
   }, []);
 
+  const setRoomOptions = useCallback((playerCount: number, options: RoomOptions) => {
+    connRef.current?.send({ type: 'setRoomOptions', playerCount, options });
+  }, []);
+
   const addBot = useCallback((level: BotLevel) => {
     connRef.current?.send({ type: 'addBot', level });
   }, []);
@@ -348,6 +352,7 @@ export function OnlineShell({ onHome, onLangToggle, intent }: OnlineShellProps) 
           onLeave={leaveRoom}
           onKick={kickSeat}
           onAddBot={addBot}
+          onRoomOptions={setRoomOptions}
           onAvatar={setAvatar}
           chat={chat}
           onChat={sendChat}

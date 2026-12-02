@@ -33,6 +33,8 @@ export type OutMsg =
   | { type: 'hello'; name: string; sessionToken?: string }
   | { type: 'createRoom'; playerCount: number; options?: RoomOptions }
   | { type: 'joinRoom'; code: string }
+  /** Host-only, lobby-only: change the seat count and options; SEATS_TAKEN below the seated players. */
+  | { type: 'setRoomOptions'; playerCount: number; options: RoomOptions }
   | { type: 'leaveRoom' }
   | { type: 'setReady'; ready: boolean }
   | { type: 'startGame' }
